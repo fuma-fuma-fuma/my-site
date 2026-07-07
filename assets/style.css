@@ -1,0 +1,148 @@
+/* 小さな庭 — 軽量スタイル(Webフォント不使用・約3KB) */
+
+:root {
+  --paper: #fafaf7;
+  --ink: #26302a;
+  --subtle: #6b7266;
+  --accent: #3e7c4f;
+  --line: #e2e4dd;
+  --code-bg: #eef0ea;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #161a17;
+    --ink: #e4e7e1;
+    --subtle: #9aa295;
+    --accent: #8ec99b;
+    --line: #2c332e;
+    --code-bg: #212722;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+  line-height: 1.9;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+
+main, .site-head, .site-foot {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+/* ヘッダー */
+.site-head { padding-top: 2.5rem; padding-bottom: 1.5rem; }
+.site-title {
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.site-title .dot {
+  width: 0.55em; height: 0.55em;
+  border-radius: 50% 50% 50% 0;   /* 芽のかたち */
+  background: var(--accent);
+  transform: rotate(-45deg);
+}
+
+/* 記事一覧 */
+.post-list { list-style: none; padding: 0; margin: 1rem 0 4rem; }
+.post-list li { border-bottom: 1px solid var(--line); }
+.post-link {
+  display: block;
+  padding: 1.1rem 0.25rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+.post-link .post-date {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--subtle);
+  letter-spacing: 0.08em;
+}
+.post-link .post-title {
+  display: inline-block;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-size: 1.15rem;
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat left bottom / 0% 2px;
+  transition: background-size 0.35s ease;
+}
+.post-link:hover .post-title,
+.post-link:focus-visible .post-title { background-size: 100% 2px; }
+.post-link .post-desc {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--subtle);
+}
+
+/* 記事本文 */
+article { padding-bottom: 4rem; }
+article h1 {
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-size: 1.7rem;
+  line-height: 1.5;
+  margin: 0.25rem 0 1.5rem;
+}
+article h2, article h3, article h4 {
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  margin-top: 2.2em;
+  line-height: 1.5;
+}
+article h2 {
+  font-size: 1.25rem;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--accent);
+}
+article h3, article h4 { font-size: 1.05rem; }
+.post-date { color: var(--subtle); font-size: 0.85rem; letter-spacing: 0.08em; margin: 0; }
+
+article img { max-width: 100%; height: auto; border-radius: 6px; }
+article a { color: var(--accent); }
+article blockquote {
+  margin: 1.2em 0;
+  padding: 0.1em 1em;
+  border-left: 3px solid var(--line);
+  color: var(--subtle);
+}
+article code {
+  background: var(--code-bg);
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+article pre {
+  background: var(--code-bg);
+  padding: 1em;
+  border-radius: 8px;
+  overflow-x: auto;
+  line-height: 1.6;
+}
+article pre code { background: none; padding: 0; }
+article hr { border: none; border-top: 1px solid var(--line); margin: 2.5em 0; }
+.back { margin-top: 3rem; }
+.back a { color: var(--subtle); text-decoration: none; }
+.back a:hover { color: var(--accent); }
+
+/* フッター */
+.site-foot {
+  padding: 2rem 1.25rem 3rem;
+  color: var(--subtle);
+  font-size: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .post-link .post-title { transition: none; }
+}
