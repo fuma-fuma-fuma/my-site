@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    # 毎日 JST 3:00 に再ビルドして記事の「時間」を進める
+    - cron: "0 18 * * *"
 
 permissions:
   contents: read

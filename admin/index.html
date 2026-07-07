@@ -99,6 +99,17 @@ details { margin-top: 1rem; font-size: .9rem; color: var(--subtle); }
         <input id="ed-slug" autocapitalize="off" placeholder="balcony-note"></label>
     </div>
     <label>説明(一覧に表示・省略可) <input id="ed-desc"></label>
+    <label>ライフサイクル(省略時はplant)
+      <input id="ed-lifecycle" list="lc-presets" autocapitalize="off"
+        placeholder="plant / ice / coffee / none / 自由定義">
+      <datalist id="lc-presets">
+        <option value="plant">植物: 🌱芽→🌿→🌸→🍂→🥀枯れ</option>
+        <option value="ice">アイス: 🍨→🍦→🥤→💧溶けきった</option>
+        <option value="coffee">コーヒー: ☕→🫖→🧊冷めた</option>
+        <option value="none">バッジなし</option>
+        <option value="できたて🍙>7>かたくなった🍙>30>カピカピ🍙">自由定義の例</option>
+      </datalist>
+    </label>
     <label>本文(Markdown。書きなぐりでOK → AI整形へ)
       <textarea id="ed-body" placeholder="今日はモンステラを植え替えた。根がかなり回っていて…"></textarea></label>
 
@@ -208,6 +219,7 @@ async function openPost(path) {
     $("ed-title").value = meta.title || "";
     $("ed-date").value = meta.date || "";
     $("ed-desc").value = meta.description || "";
+    $("ed-lifecycle").value = meta.lifecycle || "";
     $("ed-slug").value = path.replace(/^posts\//, "").replace(/\.md$/, "");
     $("ed-slug").disabled = true;
     $("ed-body").value = body.trim();
@@ -229,6 +241,7 @@ function newPost() {
   $("ed-title").value = "";
   $("ed-date").value = d;
   $("ed-desc").value = "";
+  $("ed-lifecycle").value = "";
   $("ed-slug").value = "note-" + String(now.getHours()).padStart(2, "0") + String(now.getMinutes()).padStart(2, "0");
   $("ed-slug").disabled = false;
   $("ed-body").value = "";
@@ -248,8 +261,10 @@ async function savePost() {
     return setStatus("ed-status", "ファイル名は半角英小文字・数字・ハイフンのみです。", true);
 
   const desc = $("ed-desc").value.trim();
+  const lc = $("ed-lifecycle").value.trim();
   const content = `---\ntitle: ${title}\ndate: ${date}\n` +
-    (desc ? `description: ${desc}\n` : "") + `---\n\n${body}\n`;
+    (desc ? `description: ${desc}\n` : "") +
+    (lc ? `lifecycle: ${lc}\n` : "") + `---\n\n${body}\n`;
   const path = editing ? editing.path : `posts/${date}-${slugIn}.md`;
 
   $("btn-save").disabled = true;
