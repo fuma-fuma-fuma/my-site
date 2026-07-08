@@ -110,9 +110,15 @@ details { margin-top: 1rem; font-size: .9rem; color: var(--subtle); }
         <option value="できたて🍙>7>かたくなった🍙>30>カピカピ🍙">自由定義の例</option>
       </datalist>
     </label>
+    <label style="display:flex;align-items:center;gap:.5rem">
+      <input type="checkbox" id="ed-draft" style="width:auto;margin:0">
+      下書きにする(サイトには公開しない)
+    </label>
     <label>本文(Markdown。書きなぐりでOK → AI整形へ)
       <textarea id="ed-body" placeholder="今日はモンステラを植え替えた。根がかなり回っていて…"></textarea></label>
 
+    <input type="file" id="img-file" accept="image/*" multiple class="hidden">
+    <button class="ghost" id="btn-img">📷 画像を追加</button>
     <button id="btn-ai">✦ AI整形</button>
     <button class="ghost" id="btn-preview">プレビュー</button>
     <button id="btn-save">保存して公開する</button>
@@ -220,6 +226,7 @@ async function openPost(path) {
     $("ed-date").value = meta.date || "";
     $("ed-desc").value = meta.description || "";
     $("ed-lifecycle").value = meta.lifecycle || "";
+    $("ed-draft").checked = meta.draft === "true";
     $("ed-slug").value = path.replace(/^posts\//, "").replace(/\.md$/, "");
     $("ed-slug").disabled = true;
     $("ed-body").value = body.trim();
@@ -228,6 +235,7 @@ async function openPost(path) {
     setStatus("list-status", "");
     setStatus("ed-status", "");
     show("editor");
+    maybeRestore(path);
   } catch (err) {
     setStatus("list-status", "取得失敗: " + err.message, true);
   }
@@ -242,6 +250,7 @@ function newPost() {
   $("ed-date").value = d;
   $("ed-desc").value = "";
   $("ed-lifecycle").value = "";
+  $("ed-draft").checked = false;
   $("ed-slug").value = "note-" + String(now.getHours()).padStart(2, "0") + String(now.getMinutes()).padStart(2, "0");
   $("ed-slug").disabled = false;
   $("ed-body").value = "";
@@ -249,6 +258,7 @@ function newPost() {
   $("preview").classList.add("hidden");
   setStatus("ed-status", "");
   show("editor");
+  maybeRestore("new");
 }
 
 async function savePost() {
@@ -262,9 +272,11 @@ async function savePost() {
 
   const desc = $("ed-desc").value.trim();
   const lc = $("ed-lifecycle").value.trim();
+  const isDraft = $("ed-draft").checked;
   const content = `---\ntitle: ${title}\ndate: ${date}\n` +
     (desc ? `description: ${desc}\n` : "") +
-    (lc ? `lifecycle: ${lc}\n` : "") + `---\n\n${body}\n`;
+    (lc ? `lifecycle: ${lc}\n` : "") +
+    (isDraft ? `draft: true\n` : "") + `---\n\n${body}\n`;
   const path = editing ? editing.path : `posts/${date}-${slugIn}.md`;
 
   $("btn-save").disabled = true;
@@ -279,6 +291,7 @@ async function savePost() {
       }),
     });
     setStatus("ed-status", "✔ 保存しました。GitHub Actionsがビルド後にサイトへ反映されます。");
+    localStorage.removeItem(AUTOSAVE_KEY);
     editing = null;
     setTimeout(() => { show("list"); loadList(); }, 1200);
   } catch (err) {
@@ -301,6 +314,81 @@ async function deletePost() {
     loadList();
   } catch (err) {
     setStatus("ed-status", "削除失敗: " + err.message, true);
+  }
+}
+
+/* ---------- 画像アップロード ---------- */
+const IMG_MAX_EDGE = 1200;   // 長辺の最大px
+const IMG_QUALITY = 0.8;     // 圧縮品質
+
+function insertAtCursor(textarea, text) {
+  const start = textarea.selectionStart ?? textarea.value.length;
+  const end = textarea.selectionEnd ?? textarea.value.length;
+  textarea.value = textarea.value.slice(0, start) + text + textarea.value.slice(end);
+  const pos = start + text.length;
+  textarea.setSelectionRange(pos, pos);
+}
+
+async function compressImage(file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  await new Promise((res, rej) => {
+    img.onload = res;
+    img.onerror = () => rej(new Error("この画像は読み込めませんでした"));
+    img.src = url;
+  });
+  URL.revokeObjectURL(url);
+
+  const scale = Math.min(1, IMG_MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+
+  // WebPを試し、非対応ブラウザ(古いSafari等)はJPEGにフォールバック
+  let blob = await new Promise((r) => canvas.toBlob(r, "image/webp", IMG_QUALITY));
+  let ext = "webp";
+  if (!blob || blob.type !== "image/webp") {
+    blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", IMG_QUALITY));
+    ext = "jpg";
+  }
+  if (!blob) throw new Error("画像の変換に失敗しました");
+  return { blob, ext };
+}
+
+async function uploadImages(files) {
+  $("btn-img").disabled = true;
+  try {
+    for (const file of files) {
+      setStatus("ed-status", `変換中… (${file.name})`);
+      const { blob, ext } = await compressImage(file);
+      if (blob.size > 900 * 1024)
+        throw new Error("変換後も大きすぎます(900KB超)。別の画像でお試しください");
+
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < buf.length; i += 0x8000)
+        bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      const b64 = btoa(bin);
+
+      const dir = new Date().toISOString().slice(0, 7); // 2026-07
+      const name = Date.now() + "." + ext;
+      const path = `images/${dir}/${name}`;
+      setStatus("ed-status", `アップロード中… (${Math.round(blob.size / 1024)}KB)`);
+      await gh(repoPath(path), {
+        method: "PUT",
+        body: JSON.stringify({ message: "image: " + name, content: b64 }),
+      });
+      insertAtCursor($("ed-body"), `\n![写真の説明](../${path})\n`);
+      setStatus("ed-status",
+        `✔ 画像を追加しました(${Math.round(file.size / 1024)}KB → ${Math.round(blob.size / 1024)}KB)。「写真の説明」を書き換えてください。`);
+    }
+  } catch (err) {
+    setStatus("ed-status", "画像の追加に失敗: " + err.message, true);
+  } finally {
+    $("btn-img").disabled = false;
+    $("img-file").value = "";
   }
 }
 
@@ -375,6 +463,53 @@ function renderPreview(){
   $("preview").classList.remove("hidden");
 }
 
+/* ---------- 自動退避(書きかけの保護) ---------- */
+const AUTOSAVE_KEY = "garden-cms-autosave";
+let autosaveTimer = null;
+
+function editorSnapshot() {
+  return {
+    path: editing ? editing.path : "new",
+    title: $("ed-title").value, date: $("ed-date").value,
+    slug: $("ed-slug").value, desc: $("ed-desc").value,
+    lifecycle: $("ed-lifecycle").value, draft: $("ed-draft").checked,
+    body: $("ed-body").value, ts: Date.now(),
+  };
+}
+function applySnapshot(sv) {
+  $("ed-title").value = sv.title || "";
+  $("ed-date").value = sv.date || "";
+  if (!$("ed-slug").disabled) $("ed-slug").value = sv.slug || "";
+  $("ed-desc").value = sv.desc || "";
+  $("ed-lifecycle").value = sv.lifecycle || "";
+  $("ed-draft").checked = !!sv.draft;
+  $("ed-body").value = sv.body || "";
+}
+function loadAutosave() {
+  try { return JSON.parse(localStorage.getItem(AUTOSAVE_KEY) || "null"); }
+  catch { return null; }
+}
+function maybeRestore(forPath) {
+  const sv = loadAutosave();
+  if (sv && sv.path === forPath && sv.body && sv.body !== $("ed-body").value) {
+    const when = new Date(sv.ts).toLocaleString("ja-JP");
+    if (confirm(`保存されていない書きかけがあります(${when})。復元しますか?`)) {
+      applySnapshot(sv);
+    } else {
+      localStorage.removeItem(AUTOSAVE_KEY);
+    }
+  }
+}
+for (const id of ["ed-title", "ed-date", "ed-slug", "ed-desc", "ed-lifecycle", "ed-body"]) {
+  $(id).addEventListener("input", () => {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(
+      () => localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(editorSnapshot())), 400);
+  });
+}
+$("ed-draft").addEventListener("change",
+  () => localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(editorSnapshot())));
+
 /* ---------- 初期化 ---------- */
 $("btn-save-cfg").onclick = () => {
   cfg = {
@@ -404,6 +539,8 @@ $("btn-back").onclick = () => { show("list"); loadList(); };
 $("btn-save").onclick = savePost;
 $("btn-delete").onclick = deletePost;
 $("btn-ai").onclick = aiFormat;
+$("btn-img").onclick = () => $("img-file").click();
+$("img-file").onchange = (e) => { if (e.target.files.length) uploadImages([...e.target.files]); };
 $("btn-preview").onclick = renderPreview;
 
 if (cfg.token && cfg.owner && cfg.repo) { show("list"); loadList(); }

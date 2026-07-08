@@ -38,7 +38,15 @@ main, .site-head, .site-foot {
 }
 
 /* ヘッダー */
-.site-head { padding-top: 2.5rem; padding-bottom: 1.5rem; }
+.site-head {
+  padding-top: 2.5rem; padding-bottom: 1.5rem;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+}
+.site-nav { display: flex; gap: 1.1rem; }
+.site-nav a {
+  color: var(--subtle); text-decoration: none; font-size: 0.9rem;
+}
+.site-nav a:hover { color: var(--accent); }
 .site-title {
   font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
   font-size: 1.35rem;
@@ -168,3 +176,42 @@ article hr { border: none; border-top: 1px solid var(--line); margin: 2.5em 0; }
 @media (prefers-reduced-motion: reduce) {
   .post-link .post-title { transition: none; }
 }
+
+/* 庭ページ */
+.page-title {
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-size: 1.5rem; margin-bottom: 0.25rem;
+}
+.garden-note { color: var(--subtle); font-size: 0.9rem; margin-top: 0; }
+.garden {
+  list-style: none; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.8rem; margin: 1.5rem 0 4rem;
+}
+.garden li {
+  border: 1px solid var(--line); border-radius: 10px;
+  filter: saturate(calc(1 - var(--age, 0) * 0.7));
+  opacity: calc(1 - var(--age, 0) * 0.3);
+  transition: filter 0.3s ease, opacity 0.3s ease, transform 0.2s ease;
+}
+.garden li:hover { filter: none; opacity: 1; transform: translateY(-2px); }
+.garden a {
+  display: flex; flex-direction: column; gap: 0.3rem;
+  padding: 1rem 0.9rem; color: var(--ink); text-decoration: none; height: 100%;
+}
+.plot-stage { font-size: 0.95rem; color: var(--accent); }
+.plot-title { font-size: 0.95rem; line-height: 1.5; }
+.plot-date { font-size: 0.75rem; color: var(--subtle); }
+
+/* 画像ライトボックス */
+article img { cursor: zoom-in; }
+.lightbox {
+  position: fixed; inset: 0; z-index: 9;
+  background: rgba(10, 12, 10, 0.88);
+  display: flex; align-items: center; justify-content: center;
+  padding: 1rem; cursor: zoom-out;
+}
+.lightbox img { max-width: 100%; max-height: 100%; border-radius: 6px; cursor: zoom-out; }
+
+/* 節気表示 */
+.sekki { margin-top: 0.2rem; color: var(--accent); }
